@@ -1,0 +1,350 @@
+---
+title: "Ejercicio de feedback"
+name: 
+format: html
+editor: 
+  markdown: 
+    wrap: 72
+---
+
+```{r load data}
+
+if (! ('pacman' %in% installed.packages())) install.packages('pacman')
+
+pacman::p_load(nycflights13)
+
+```
+
+# Pregunta 1
+
+En esta actividad vamos a usar el conjunto de datos NYC Flights. Dicho
+conjunto de datos está en la librería dplyr, una vez cargada la librería
+los datos están accesibles y solo hay que llamarlos escribiendo el
+nombre en la consola
+
+*Exploración básica*
+
+## a
+
+Realice un análisis exploratorio básico empleando las funciones
+trabajadas en la sección de EDA del curso. No use más de 4 funciones y 3
+gráficos, distinga entre variables categóricas y continuas. Tome en
+cuentas los valores faltantes por (variable) columna (esto es importante
+para los siguientes ejercicios). Escriba un breve párrafo (no más de 5
+líneas) resumiendo sus conclusiones.
+
+```{r}
+#Instalamos las librerías necesarias
+install.packages(c("dplyr", "ggplot2", "nycflights13", "lubridate"))
+```
+
+```{r}
+# Cargamos las librerías
+library(dplyr)
+library(ggplot2)
+library(nycflights13)
+```
+
+```{r}
+# Cargamos el conjunto de datos
+data <- flights
+```
+
+```{r}
+# Resumen general del dataset
+summary(data)
+```
+
+```{r}
+# Nombres de columnas y tipos de datos
+glimpse(data)
+```
+
+```{r}
+# Contar datos que faltan en cada columna
+missing_values <- data %>%
+  summarise(across(everything(), ~sum(is.na(.))))
+print(missing_values)
+```
+
+```{r}
+# Gráfico de barras de la distribución por aerolínea
+ggplot(data, aes(x = carrier)) +
+  geom_bar(fill = "steelblue") +
+  ggtitle("Distribución por Aerolínea (Carrier)") +
+  xlab("Aerolínea") +
+  ylab("Número de Vuelos")
+```
+
+```{r}
+# Histograma de dep_delay
+ggplot(data, aes(x = dep_delay)) +
+  geom_histogram(binwidth = 10, fill = "orange", color = "black") +
+  ggtitle("Histograma de Retrasos en la Salida (dep_delay)") +
+  xlab("Retraso en la Salida (minutos)") +
+  ylab("Frecuencia")
+```
+
+```{r}
+# Boxplot de air_time por origen
+ggplot(data, aes(x = origin, y = air_time)) +
+  geom_boxplot(fill = "lightgreen") +
+  ggtitle("Tiempo de Vuelo por Origen") +
+  xlab("Origen") +
+  ylab("Tiempo de Vuelo (minutos)")
+```
+
+Como hemos podido observar en los resultados obtenidos a lo largo de
+este análisis exploratorio, dispoonemos de un dataset bastante grande,
+19 columnas y 336.776 filas, donde hemos encontrado hasta columnas con
+\~9.000 nulos y distribuciones bastante diferentes dependiendo de la
+columna. En el caso de aerolínea podemos ver como hay algunas aerolíneas
+a las que pertenecen la mayoría de registros del dataset como UA, EV,
+B5, DL y vemos otra compñía cuyos registros parecen ínfimos en
+comparación a estas. En retrasos sin embargo, vemos que la mayoría de
+registros se centran entorno a pequeños valores y, también, vemos como
+el origen influye en el tiempo de vuelo.
+
+## b
+
+Realice un análisis descriptivo solo de aquellos vuelos que que tengan
+como destino la ciudad de Los Ángeles (LAX), que muestre la media,
+mediana y número de vuelos con ese destino, usando verbos de dplyr y el
+pipe
+
+```{r}
+# Filtrar vuelos con destino LAX y calcular estadísticas
+flights_lax <- data %>%
+  filter(dest == "LAX") %>%
+  summarise(
+    media_dep_delay = mean(dep_delay, na.rm = TRUE),
+    mediana_dep_delay = median(dep_delay, na.rm = TRUE),
+    num_vuelos = n()
+  )
+print(flights_lax)
+```
+
+## c
+
+Elabore un histograma de la variable dep_delay. Interprete el gráfico
+
+```{r}
+# Histograma dep_delay
+ggplot(data, aes(x = dep_delay)) +
+  geom_histogram(binwidth = 15, fill = "blue", color = "black") +
+  ggtitle("Histograma con Binwidth = 10") +
+  xlab("Retraso en la Salida (minutos)") +
+  ylab("Frecuencia")
+```
+
+Podemos observar como la gran mayoría de vuelos salen sin retraso,
+algunos salen con un poco de antelación/poco retraso y podemos observar
+como se aprecian vuelos con retraso que van dismuniyendo cuando la
+cantidad de retrasoaumenta.
+
+## d
+
+Ajuste el bindwidth del histograma para valores de 15 y 150. ¿Qué
+histograma aporta más información? ¿Por qué?
+
+```{r}
+# Histograma de retraso con binwidth = 15
+ggplot(data, aes(x = dep_delay)) +
+  geom_histogram(binwidth = 15, fill = "blue", color = "black") +
+  ggtitle("Histograma con Binwidth = 15") +
+  xlab("Retraso en la Salida (minutos)") +
+  ylab("Frecuencia")
+```
+
+```{r}
+# Histograma de retraso con binwidth =150
+ggplot(data, aes(x = dep_delay)) +
+  geom_histogram(binwidth = 150, fill = "blue", color = "black") +
+  ggtitle("Histograma con Binwidth = 150") +
+  xlab("Retraso en la Salida (minutos)") +
+  ylab("Frecuencia")
+```
+
+Los histogramas con bandwith = 15/10 ya que podemos apreciar los datos
+con más detalle. Por ejemplo, podemos observar como hubo vuelos que
+salieron antes de tiempo y la mayoría salieron de forma puntual. Del
+mismo modo podemos ver como se va dismunuyendo el número de casos a
+medida que aumenta el tiempo de este de forma escalonada.
+
+# Pregunta 2
+
+*Análisis del conunto de datos*
+
+## a
+
+Obtenga el número de viajes por mes y destino usando dplyr
+
+```{r}
+viajes_mes_destino <- data %>%
+  group_by(month, dest) %>%
+  summarise(num_viajes = n(), .groups = "drop")
+print(viajes_mes_destino)
+```
+
+## b
+
+¿Qué destino recibió más vuelos en junio?
+
+```{r}
+destino_junio <- data %>%
+  filter(month == 6) %>%
+  count(dest, sort = TRUE) %>%
+  slice(1)
+print(destino_junio)
+```
+
+## c
+
+¿Qué compañía aérea tuvo la mayor distancia media por vuelo?
+
+```{r}
+aerolinea_distancia <- data %>%
+  group_by(carrier) %>%
+  summarise(distancia_media = mean(distance, na.rm = TRUE), .groups = "drop") %>%
+  arrange(desc(distancia_media)) %>%
+  slice(1)
+print(aerolinea_distancia)
+```
+
+## d
+
+¿Qué vuelo viajó a más velocidad (millas por hora en total)?
+
+```{r}
+vuelo_rapido <- data %>%
+  mutate(velocidad = distance / (air_time / 60)) %>%
+  arrange(desc(velocidad)) %>%
+  slice(1) %>%
+  select(flight, velocidad)
+print(vuelo_rapido)
+```
+
+## e
+
+¿Cuál fue la distancia total para todos los vuelos en enero? ¿Cuál fue
+la distancia media por vuelo?
+
+```{r}
+distancia_enero <- data %>%
+  filter(month == 1) %>%
+  summarise(
+    distancia_total = sum(distance, na.rm = TRUE),
+    distancia_media = mean(distance, na.rm = TRUE)
+  )
+print(distancia_enero)
+```
+
+## f
+
+¿Qué día de la semana tuvo más vuelos? (Pista: use la columna
+"time_hour" que es una columna de fecha/hora y use una función para
+obtener el día de la semana para una fecha)
+
+```{r}
+dia_mas_vuelos <- data %>%
+  mutate(dia_semana = weekdays(time_hour)) %>%
+  count(dia_semana, sort = TRUE) %>%
+  slice(1)
+print(dia_mas_vuelos)
+```
+
+## g
+
+¿Cuál fue el número medio de plazas y motores en los aviones que
+salieron de Nueva York el 4 de julio? (Los datos de plazas (seats) y
+motores (engines) provienen de la tabla de aviones, tenga cuidado con
+sus joins/uniones)
+
+```{r}
+plazas_motores_julio <- data %>%
+  filter(month == 7 & day == 4) %>%
+  left_join(planes, by = "tailnum") %>%
+  summarise(
+    media_plazas = mean(seats, na.rm = TRUE),
+    media_motores = mean(engines, na.rm = TRUE)
+  )
+print(plazas_motores_julio)
+```
+
+## h
+
+Supongamos que va a volar desde Nueva York y quiere saber cuál de los
+tres aeropuertos principales de Nueva York tiene el mejor índice de
+puntualidad en los vuelos de salida. Suponga también que, para usted, un
+vuelo que se retrase menos de 5 minutos es básicamente "puntual". Usted
+considera "retrasado" cualquier vuelo que se retrase 5 minutos o más.
+
+### i
+
+Para determinar qué aeropuerto tiene el mejor índice de salidas
+puntuales, puede clasificar primero cada vuelo como "puntual" o
+"retrasado. Use dplyr y el pipe para hacer todas las operaciones.
+
+```{r}
+# Clasificar vuelos como "puntual" o "retrasado"
+flights_retraso <- data %>% 
+  mutate(puntual = ifelse(dep_delay < 5, "Puntual", "Retrasado"))
+```
+
+### ii
+
+Agrupe los vuelos por aeropuerto de origen
+
+```{r}
+#Agrupar los aeripuertos por origen
+flights_origen <- flights %>%
+  group_by(origin)
+print(flights_origen)
+```
+
+### iii
+
+Calcule los índices de puntualidad de cada aeropuerto de origen como la
+fracción de vuelos puntuales sobre el total
+
+```{r}
+# Calcular el porcentaje de vuelos puntuales
+puntualidad_aeropuertos <- flights_origen %>%
+  summarise(
+    porcentaje_puntual = mean(puntual == "Puntual", na.rm = TRUE) * 100,
+    .groups = "drop"
+  )
+```
+
+### iv
+
+Ordene los aeropuertos en orden descendente según el porcentaje de
+salidas puntuales
+
+```{r}
+# Ordenar los aeropuertos por porcentaje de puntualidad
+puntualidad_aeropuertos <- puntualidad_aeropuertos %>%
+  arrange(desc(porcentaje_puntual))
+```
+
+### v
+
+Elabore un gráfico que contenga los 10 aeropuertos más puntuales y su
+porcentaje de salidas puntuales. Escoga el diseño que considere más
+informativo
+
+```{r}
+# Gráfico de los 10 aeropuertos más puntuales
+ggplot(puntualidad_aeropuertos, aes(x = reorder(origin, -porcentaje_puntual), y = porcentaje_puntual)) +
+  geom_bar(stat = "identity", fill = "steelblue") +
+  labs(
+    title = "Porcentaje de Salidas Puntuales por Aeropuerto",
+    x = "Aeropuerto de Origen",
+    y = "Porcentaje de Puntualidad"
+  ) +
+  theme_minimal()
+```
+
+En este histograma se muestran los 3 aeropuertos del dataset ordenados
+por mayor porcentaje de puntualidad. Como podemos ver en el gráfico, LGA
+tiene la mayor puntualidad, seguido por JFK y EWR.
